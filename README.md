@@ -316,3 +316,32 @@ npx tsc --noEmit
 ## ⚖️ Compliance & Governance Disclaimer
 
 *JA Assure™ AI Marketing & Compliance OS is designed for enterprise insurance marketing workflows under Monetary Authority of Singapore (MAS) Guidelines. All AI-generated outreach, visual assets, and content drafts require final human compliance sign-off via the `/review` workflow prior to public syndication.*
+
+
+## Interview edition (local browser, no Docker or Node needed)
+
+From the outer repository folder (Windows PowerShell):
+
+```powershell
+git pull --ff-only origin main
+powershell -ExecutionPolicy Bypass -File .\run-interview-demo.ps1
+```
+
+Open http://127.0.0.1:8001/interview . The launcher uses an installed Python 3 runtime (3.11–3.13 recommended), creates a separate virtual environment and sets DATABASE_URL to a local SQLite interview database. It does not touch the main PostgreSQL database. Use the prefilled prohibited claim and click **Check exact text** to demonstrate a real zero-model-call block. Use a clean topic in check-only mode to demonstrate fail-closed review with model calls disabled. Repository recordings are labelled as prior runs, not fresh results; historical verdicts predate the hardening. Live generation is opt-in: set JA_INTERVIEW_LIVE=1 and GEMINI_API_KEY in the server environment before starting. Never expose a key in client code or commit it. The local API is unauthenticated; do not publish it to the internet.
+
+### Full stack (optional)
+
+The complete dashboard is in `japai/apps/web`. For a fresh PostgreSQL demo, from the inner `japai` directory copy .env.example to .env if missing, configure PUBLISHER_MODE=simulation, then:
+
+```sh
+docker compose up -d postgres
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose run --rm --no-deps api python -m db.seed.load_demo_snapshot
+docker compose up -d --build api web worker
+```
+
+Open http://localhost:3000/demo for the original sandbox or /review for the review queue. The snapshot refuses to replace existing content unless explicitly forced; do not use --force on existing data. Local browser demo uses SQLite and does not load the PostgreSQL snapshot. Full-stack Docker launch was not verified by the interview smoke test.
+
+### Safety changes
+
+The compliance pipeline no longer silently passes when claim extraction or the judge fails or returns malformed output. Deterministic unsupported-claim findings cannot be overridden by a model pass. Blocked or unreviewed versions cannot be approved directly; edits create a new version and run checks again. Incomplete verification is visible and prevents approval. Human approval is not automatic publishing. The actual localization implementation supports English, Simplified Chinese, Malay and Indonesian (four languages); other language claims in the overview are not implemented. These checks are policy screening heuristics, not legal certification. Production authentication, tenant isolation, semantic retrieval, qualified regulatory review and durable quota controls remain roadmap items.
