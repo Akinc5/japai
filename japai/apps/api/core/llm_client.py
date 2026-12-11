@@ -34,7 +34,9 @@ class LLMResponseError(LLMError):
 
 def _ensure_configured() -> None:
     global _last_api_key
-    load_dotenv(override=True)
+    if os.getenv('JA_INTERVIEW_DEMO') == '1' and os.getenv('JA_INTERVIEW_LIVE') != '1':
+        raise LLMUnavailableError('Interview mode: model calls disabled; use recorded examples or enable JA_INTERVIEW_LIVE.')
+    load_dotenv(override=False)
     current_key = os.getenv("GEMINI_API_KEY") or settings.GEMINI_API_KEY
     if not current_key:
         raise LLMUnavailableError(
