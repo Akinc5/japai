@@ -89,24 +89,14 @@ def _extract_claims(db: Session, content_version: ContentVersion, language: str 
         f"{language_note}\n\n"
         f"Copy:\n{content_version.body}"
     )
-    try:
-        claims = llm_client.generate_json(
-            prompt,
-            db,
-            schema=CLAIM_EXTRACTION_SCHEMA,
-            model=settings.GEMINI_MODEL,
-            agent_name="compliance_agent",
-            prompt_version=EXTRACTION_PROMPT_VERSION,
-            related_entity_type="content_version",
-            related_entity_id=content_version.id,
-        )
-    except (llm_client.LLMResponseError, llm_client.LLMUnavailableError):
-        # Fallback to sentence extraction when LLM RPM quota is cooling down
-        sentences = re.split(r"[.!?\n]+", content_version.body)
-        claims = [s.strip() for s in sentences if len(s.strip()) > 25][:5]
-    if not isinstance(claims, list):
-        return []
-    return [c for c in claims if isinstance(c, str) and c.strip()]
+    claims = llm_client.generate_json(
+        prompt, db, schema=CLAIM_EXTRACTION_SCHEMA, model=settings.GEMINI_MODEL,
+        agent_name="compliance_agent", prompt_version=EXTRACTION_PROMPT_VERSION,
+        related_entity_type="content_version", related_entity_id=content_version.id,
+    )
+    if not isinstance(claims, list) or any(not isinstance(c, str) or not c.strip() for c in claims):
+        raise llm_client.LLMResponseError("Claim extraction returned an invalid list")
+    return claims
 
 
 
@@ -149,6 +139,7 @@ def _verify_claims(db: Session, brand_id, claims: list[str]) -> list[dict]:
     for claim in claims:
         claim_kw = _keywords(claim)
         if not claim_kw:
+            issues.append({"term": claim, "reason": "Claim could not be evaluated by keyword verifier.", "policy_ref": None})
             continue
         best_restricted = max((_overlap_ratio(claim_kw, kw) for kw in restricted_kw), default=0.0)
         best_approved = max((_overlap_ratio(claim_kw, kw) for kw in approved_kw), default=0.0)
@@ -256,36 +247,25 @@ def _llm_review(
             related_entity_id=content_version.id,
         )
     except (llm_client.LLMResponseError, llm_client.LLMUnavailableError):
-        # Fallback to deterministic verification when LLM rate limit is reached
-        result = {
-            "risk_level": "review" if flagged_claims else "pass",
-            "issues": [
-                {
-                    "term": f.get("term", ""),
-                    "reason": f.get("reason", ""),
-                    "policy_ref": "CLAIM-SUBST-01" if "unsupported" in str(f.get("reason", "")).lower() else "DISCL-REQ-01",
-                }
-                for f in flagged_claims
-            ],
-            "suggested_revision": None,
-        }
-
-    if not isinstance(result, dict) or result.get("risk_level") not in _VALID_RISK_LEVELS:
-        result = {
-            "risk_level": "review" if flagged_claims else "pass",
-            "issues": [
-                {
-                    "term": f.get("term", "unsupported_claim"),
-                    "reason": f.get("reason", "Flagged during claim verification against approved knowledge chunks."),
-                    "policy_ref": "CLAIM-SUBST-01",
-                }
-                for f in flagged_claims
-            ],
-            "suggested_revision": None,
-        }
-    result.setdefault("issues", [])
+        return _unavailable_review("Policy judge unavailable")
+    if (not isinstance(result, dict) or result.get("risk_level") not in _VALID_RISK_LEVELS
+            or not isinstance(result.get("issues"), list)
+            or any(not isinstance(i, dict) or not isinstance(i.get("term"), str)
+                   or not isinstance(i.get("reason"), str)
+                   or (i.get("policy_ref") is not None and not isinstance(i.get("policy_ref"), str))
+                   for i in result["issues"])
+            or (result.get("suggested_revision") is not None and not isinstance(result.get("suggested_revision"), str))):
+        return _unavailable_review("Policy judge returned malformed output")
     result.setdefault("suggested_revision", None)
+    if result["risk_level"] == "pass" and (flagged_claims or result["issues"]):
+        result["risk_level"] = "review"
     return result
+
+
+def _unavailable_review(reason: str) -> dict:
+    return {"risk_level": "review", "issues": [
+        {"term": "Verification incomplete", "reason": reason + "; human review required.", "policy_ref": None}
+    ], "suggested_revision": None, "incomplete": True}
 
 
 
@@ -307,8 +287,13 @@ def run_compliance_check(db: Session, content_version: ContentVersion) -> Compli
         notes = f"{len(blocklist_issues)} blocklisted phrase(s) found."
     else:
         brand_id = content_version.content_asset.brand_id
-        claims = _extract_claims(db, content_version, language)
-        flagged_claims = _verify_claims(db, brand_id, claims)
+        extraction_incomplete = False
+        try:
+            claims = _extract_claims(db, content_version, language)
+            flagged_claims = _verify_claims(db, brand_id, claims)
+        except (llm_client.LLMResponseError, llm_client.LLMUnavailableError):
+            extraction_incomplete = True
+            flagged_claims = []
         rules = (
             db.query(ComplianceRule)
             .filter(
@@ -317,19 +302,24 @@ def run_compliance_check(db: Session, content_version: ContentVersion) -> Compli
             )
             .all()
         )
-        review_result = _llm_review(db, content_version, flagged_claims, rules, language)
+        review_result = (_unavailable_review("Claim extraction unavailable or malformed")
+                         if extraction_incomplete else _llm_review(db, content_version, flagged_claims, rules, language))
 
         risk_level = review_result["risk_level"]
-        reviewer_type = "llm"
+        reviewer_type = "deterministic" if review_result.get("incomplete") else "llm"
         detected_issues = flagged_claims + review_result["issues"]
         suggested_revision = review_result["suggested_revision"]
         notes = f"Pipeline verdict: {risk_level} ({len(detected_issues)} issue(s))."
+        if review_result.get("incomplete"):
+            notes += " Verification incomplete; no automated pass."
 
     content_version.status = "rejected" if risk_level == "block" else "submitted_for_review"
+    metadata = dict(content_version.version_metadata or {})
+    metadata.pop("suggested_revision", None)
     if suggested_revision:
-        metadata = dict(content_version.version_metadata or {})
         metadata["suggested_revision"] = suggested_revision
-        content_version.version_metadata = metadata
+    metadata["verification_incomplete"] = bool(not blocklist_issues and review_result.get("incomplete"))
+    content_version.version_metadata = metadata
 
     review = ComplianceReview(
         content_version_id=content_version.id,
