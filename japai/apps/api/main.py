@@ -4,6 +4,9 @@ load_dotenv()
 
 import logging
 import traceback
+import os
+from pathlib import Path
+from fastapi.responses import FileResponse
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -38,7 +41,8 @@ from collections import defaultdict
 app = FastAPI(title="JAPAI - AI Marketing OS", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001", "*"],
+    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000", "http://127.0.0.1:3001"] + [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()],
+    allow_origin_regex=r"https://(?:japai|japai-git-main-akshnahs-projects)\\.vercel\\.app",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -108,7 +112,9 @@ def on_startup():
         finally:
             db.close()
     except Exception as e:
-        logger.error("Startup database initialization error: %s", e)
+        logger.error("Startup database initialization error: %s", type(e).__name__)
+        if os.getenv("JA_INTERVIEW_DEMO") == "1":
+            raise
 
 
 app.include_router(health.router, tags=["health"])
@@ -135,7 +141,7 @@ def handle_llm_unavailable(request: Request, exc: LLMUnavailableError):
         status_code=503,
         content={
             "error": "llm_unavailable",
-            "detail": str(exc),
+            "detail": "Model service unavailable.",
             "hint": "The Gemini API call failed (quota, network, or credentials). "
             "Check GEMINI_API_KEY and daily quota, then retry.",
         },
@@ -149,7 +155,7 @@ def handle_llm_response(request: Request, exc: LLMResponseError):
         status_code=502,
         content={
             "error": "llm_bad_response",
-            "detail": str(exc),
+            "detail": "Model output did not match the required shape.",
             "hint": "The model returned output that did not match the required schema. Retry.",
         },
     )
@@ -170,7 +176,7 @@ def handle_unexpected(request: Request, exc: Exception):
         status_code=500,
         content={
             "error": "internal_error",
-            "detail": f"{type(exc).__name__}: {str(exc)[:200]}",
+            "detail": "Unexpected server error. See the server logs.",
             "hint": "Full traceback is in the api container logs.",
         },
     )
@@ -179,3 +185,8 @@ def handle_unexpected(request: Request, exc: Exception):
 @app.get("/")
 def root():
     return {"service": "ja-assure-ai-marketing-os", "status": "running", "phase": 10}
+
+
+@app.get("/interview", include_in_schema=False)
+def interview_demo():
+    return FileResponse(Path(__file__).resolve().parent / "interview.html")
