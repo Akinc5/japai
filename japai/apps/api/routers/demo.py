@@ -29,6 +29,7 @@ from apps.api.agents.compliance import RISK_LEVEL_BY_OUTCOME
 from apps.api.core import demo_guards, llm_client
 from apps.api.core.config import settings
 import logging
+import os
 logger = logging.getLogger(__name__)
 from apps.api.core.brand_utils import get_or_resolve_brand
 from apps.api.core.db import get_db
@@ -413,7 +414,7 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
     quota = demo_guards.quota_status(db)
     # A literal blocklist hit costs no model calls, even without a key or quota.
     deterministic_block = payload.mode == "check_only" and bool(compliance_agent._scan_blocklist(payload.claim_or_topic, payload.language))
-    if not deterministic_block and payload.mode == "generate" and (not quota["live_available"] or not settings.GEMINI_API_KEY):
+    if not deterministic_block and payload.mode == "generate" and (not quota["live_available"] or not settings.GEMINI_API_KEY or (os.getenv("JA_INTERVIEW_DEMO") == "1" and os.getenv("JA_INTERVIEW_LIVE") != "1")):
         example = _pick_fixture(language=payload.language)
         return {
             "mode": "recorded",
