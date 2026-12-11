@@ -26,7 +26,10 @@ from apps.api.agents import compliance as compliance_agent
 from apps.api.agents import content as content_agent
 from apps.api.agents import localization as localization_agent
 from apps.api.agents.compliance import RISK_LEVEL_BY_OUTCOME
-from apps.api.core import demo_guards
+from apps.api.core import demo_guards, llm_client
+from apps.api.core.config import settings
+import logging
+logger = logging.getLogger(__name__)
 from apps.api.core.brand_utils import get_or_resolve_brand
 from apps.api.core.db import get_db
 from apps.api.models import Brand, ComplianceReview, ContentAsset, ContentVersion
@@ -180,6 +183,7 @@ def _build_steps(
         )
     )
 
+    incomplete = "Verification incomplete" in (review.notes or "")
     unsupported = [i for i in issues if not i.get("policy_ref")]
     cited = [i for i in issues if i.get("policy_ref")]
 
@@ -187,10 +191,10 @@ def _build_steps(
         _step(
             "claims",
             "Step 2-3 · Claim extraction & verification",
-            "warn" if unsupported else "pass",
+            "warn" if unsupported or incomplete else "pass",
             f"{len(unsupported)} claim(s) could not be matched to approved brand knowledge."
             if unsupported
-            else "All extracted claims matched approved brand knowledge.",
+            else "No unsupported-claim findings recorded; this is a heuristic check.",
             issues=unsupported,
         )
     )
@@ -407,14 +411,16 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
 
     # --- quota guard, re-evaluated on EVERY request ---
     quota = demo_guards.quota_status(db)
-    if not quota["live_available"]:
+    # A literal blocklist hit costs no model calls, even without a key or quota.
+    deterministic_block = payload.mode == "check_only" and bool(compliance_agent._scan_blocklist(payload.claim_or_topic, payload.language))
+    if not deterministic_block and payload.mode == "generate" and (not quota["live_available"] or not settings.GEMINI_API_KEY):
         example = _pick_fixture(language=payload.language)
         return {
             "mode": "recorded",
             "live_available": False,
             "quota": quota,
             "message": (
-                "Live demo temporarily paused to protect the remaining daily quota — "
+                "Live generation unavailable (key or demo budget) — "
                 "showing a real recorded run instead."
             ),
             "example": example,
@@ -425,6 +431,9 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
 
     try:
         if payload.mode == "check_only":
+            # Without available budget, non-blocked input must not make model calls.
+            if not deterministic_block and not quota["live_available"]:
+                return {"mode": "rejected", "message": "Model budget paused. Use a blocklist example or a recorded run."}
             return _run_check_only(db, brand, payload, session_key)
 
         # --- real pipeline, unchanged agents ---
@@ -479,8 +488,9 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
             "quota": demo_guards.quota_status(db),
             "rate_limit": demo_guards.check_rate_limit(session_key),
         }
-    except Exception as exc:
-        # Graceful fallback: return a real verified run from fixtures when live Gemini quota is temporarily exhausted
+    except (llm_client.LLMUnavailableError, llm_client.LLMResponseError):
+        db.rollback()
+        # Recorded data must not masquerade as a verdict on the requested input.
         example = _pick_fixture(language=payload.language)
         if example:
             return {
@@ -489,10 +499,11 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
                 "recorded": True,
                 "brand": {"id": str(brand.id), "name": brand.name, "slug": brand.slug},
                 "language": payload.language,
-                "claim_or_topic": payload.claim_or_topic.strip() or example.get("claim_or_topic"),
+                "claim_or_topic": example.get("claim_or_topic"),
+                "example": example,
                 "message": (
-                    "Live Gemini API daily free quota is currently cooling down — "
-                    "showing a verified pipeline run with full 4-step compliance output."
+                    "Live model request failed — "
+                    "showing a recorded example, not a verdict on your submitted text."
                 ),
                 "steps": example.get("steps", []),
                 "result": example.get("result", {}),
