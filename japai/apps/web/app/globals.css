@@ -1,8 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-  --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-main: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, monospace;
 
   /* JA Assure Official Blue & White Palette */
   --bg-primary: #f8fafc;
@@ -65,3 +64,67 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #0066cc;
 }
+
+/* Shared workspace layout. No external font or asset requests. */
+.app-header{position:sticky;top:0;z-index:100;background:#fff;border-bottom:1px solid #dce5ed}
+.app-nav{max-width:1180px;margin:auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.app-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#002b49;font-size:16px;font-weight:800;line-height:1.1;white-space:nowrap}
+.app-brand small{display:block;letter-spacing:1.8px;font-size:9px;color:#64748b;margin-top:4px}
+.app-logo{background:#0066cc;color:white;border-radius:9px;padding:10px;font-weight:800}
+.app-nav nav{display:flex;flex-wrap:wrap;gap:18px}
+.app-nav nav a{font-weight:650;color:#40566c;font-size:13px;text-decoration:none}
+.app-nav nav a:hover,.studio-link:hover{color:#0066cc}
+.studio-shell{max-width:1180px;margin:auto;padding:36px 24px 48px;line-height:1.55}
+.studio-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:24px}
+.studio-eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:800;color:#007577}
+.studio-shell h1{font-size:clamp(27px,4vw,40px);line-height:1.14;letter-spacing:-1.5px;color:#002b49;margin:7px 0 10px}
+.studio-shell h2{font-size:21px;color:#002b49;letter-spacing:-.4px;margin:7px 0 15px}
+.studio-shell h3{font-size:15px;color:#183b53;margin:8px 0}
+.studio-heading p,.home-hero p{color:#52667b;max-width:680px}
+.studio-connect{white-space:nowrap;background:white;border:1px solid #d9e5eb;border-radius:9px;padding:10px;font-size:12px;color:#475569;display:flex;align-items:center;gap:7px}
+.connection-dot{width:9px;height:9px;border-radius:50%;background:#c89736;display:inline-block}
+.connection-dot.ready{background:#198754}.connection-dot.error{background:#b74343}
+.studio-link{border:0;background:transparent;color:#0066cc;font-weight:650;cursor:pointer;padding:2px}
+.studio-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.studio-flow span,.studio-flow a{padding:12px;background:#e9f1f7;border-radius:7px;color:#28465d;text-decoration:none;font-weight:650;font-size:13px}
+.studio-flow b{color:#007577;margin-right:6px;font-size:11px}
+.studio-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:16px;align-items:start}
+.studio-panel{background:white;border:1px solid #dbe5ed;border-radius:12px;padding:22px;min-width:0;box-shadow:0 3px 10px #183b5305}
+.studio-mode{display:flex;background:#eef3f7;border-radius:8px;padding:4px;gap:4px;margin-bottom:17px}
+.studio-mode button{flex:1;border:1px solid transparent;background:transparent;color:#51677a;padding:9px;font-size:13px;font-weight:650;border-radius:6px;cursor:pointer}
+.studio-mode button[aria-pressed=true]{background:white;border-color:#d5e1eb;color:#0066cc;box-shadow:0 1px 4px #15334a0b}
+.studio-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.studio-fields label,.studio-label{display:block;color:#385367;font-size:12px;font-weight:700;margin-bottom:7px}
+.studio-fields select,.studio-panel textarea{font:inherit;width:100%;margin-top:5px;border:1px solid #cbd9e3;border-radius:7px;background:#fbfdff;color:#183b53;padding:11px;min-width:0}
+.studio-label{margin-top:12px;margin-bottom:0}.studio-panel textarea{resize:vertical;line-height:1.6}
+.studio-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap}
+.studio-actions span,.studio-muted{font-size:12px;color:#60758a}
+.studio-primary,.studio-secondary,.studio-chip-button{font:inherit;font-size:13px;font-weight:700;border-radius:7px;padding:10px 15px;cursor:pointer;text-decoration:none;display:inline-block}
+.studio-primary{background:#0066cc;border:1px solid #0066cc;color:white}
+.studio-secondary,.studio-chip-button{border:1px solid #cbd9e3;background:#f7fafc;color:#24435d}
+.studio-chip-button{padding:6px 10px;font-size:12px;margin:5px 5px 0 0}
+.studio-primary:disabled,.studio-secondary:disabled,.studio-mode button:disabled,.studio-chip-button:disabled,.studio-link:disabled{opacity:.55;cursor:not-allowed}
+.studio-shell button:focus-visible,.studio-shell a:focus-visible,.studio-shell select:focus-visible,.studio-shell textarea:focus-visible{outline:2px solid #007577;outline-offset:3px}
+.studio-muted{margin:10px 0}.studio-examples{border-top:1px solid #e2e8f0;margin:18px 0 0;padding-top:14px;font-size:12px;color:#475569}
+.studio-empty{border:1px dashed #c8d7e2;padding:24px;border-radius:9px;background:#f8fafc;color:#52667b;font-size:14px}
+.studio-empty p{margin-top:8px}
+.studio-alert{background:#fff6e5;border:1px solid #e9d7b0;color:#78520d;padding:12px;border-radius:8px;font-size:13px;margin:12px 0}
+.studio-verdict{padding:14px;border-radius:8px;margin-bottom:14px}
+.studio-verdict span{font-size:10px;font-weight:800;letter-spacing:1.3px}.studio-verdict h3{font-size:20px;color:inherit;margin:5px 0}.studio-verdict p{font-size:13px}
+.verdict-pass{background:#e8f6ee;color:#17643f}.verdict-review{background:#fff3db;color:#8a5a12}.verdict-block{background:#fce9ec;color:#992b38}
+.studio-stage{display:grid;grid-template-columns:25px 1fr;gap:10px;border-bottom:1px solid #e4ebf0;padding:12px 0;font-size:13px;color:#183b53}
+.studio-stage p{font-size:12px;color:#60758a;margin-top:4px}.stage-mark{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e9eef4;color:#536779;font-weight:800}
+.stage-pass{background:#dff4e8;color:#19613e}.stage-fail,.stage-error{background:#fbe4e6;color:#a22d40}.stage-warn{background:#fff0d0;color:#91611b}
+.stage-state{text-transform:uppercase;letter-spacing:.8px;font-size:10px;margin-left:8px;color:#65798b}
+.studio-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.studio-chips span{font-size:11px;border-radius:20px;background:#eaf2f7;padding:5px 10px;color:#28465d}
+.studio-issues article{padding:10px;border-left:2px solid #e0bd78;margin-top:8px;background:#fbfaf5;font-size:12px}.studio-issues p{color:#52667b}.studio-issues code{font-size:11px;color:#0066cc}
+.studio-output,.studio-archive{margin-top:16px}.studio-copy{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;background:#f6f9fc;border:1px solid #dce6ee;border-radius:7px;padding:16px;margin-bottom:12px}.studio-archive summary{font-weight:700;color:#28465d;cursor:pointer}
+.studio-footer{border-top:1px solid #dce5ed;font-size:12px;color:#64748b;padding-top:16px;margin-top:30px}
+.home-hero{padding:35px;border:1px solid #d9e5eb;border-radius:14px;background:linear-gradient(120deg,#fff,#edf6fc);margin-bottom:30px}
+.home-hero h1{font-size:clamp(31px,5vw,51px)}.home-actions{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}
+.home-workflow{margin-bottom:30px}.home-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.home-steps a,.home-modules a{display:block;text-decoration:none;background:white;border:1px solid #dbe5ed;border-radius:10px;padding:17px;color:#183b53}
+.home-steps b{font-size:12px;color:#007577}.home-steps strong,.home-modules strong{display:block;font-size:16px;margin:7px 0}.home-steps p,.home-modules p{font-size:13px;color:#64748b}
+.home-modules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.home-modules span{display:block;margin-top:15px;color:#0066cc;font-size:12px;font-weight:700}
+@media(max-width:800px){.app-nav,.studio-heading{align-items:flex-start;flex-direction:column;gap:12px}.app-nav nav{gap:10px 15px}.studio-grid{grid-template-columns:1fr}.studio-flow,.home-steps{grid-template-columns:repeat(2,1fr)}.home-modules{grid-template-columns:repeat(2,1fr)}.studio-shell{padding:22px 16px}.home-hero{padding:22px}}
+@media(max-width:470px){.studio-fields,.home-modules{grid-template-columns:1fr}.studio-panel{padding:16px}.studio-flow span,.studio-flow a{font-size:11px}.studio-connect{white-space:normal}}

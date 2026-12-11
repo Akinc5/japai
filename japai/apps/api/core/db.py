@@ -48,8 +48,8 @@ def _build_engine():
         except Exception as e:
             logger.warning("Failed connecting to candidate database: %s", type(e).__name__)
 
-    if os.getenv('JA_INTERVIEW_DEMO') == '1':
-        raise RuntimeError('Interview database connection failed; refusing to switch databases.')
+    if os.getenv('JA_STRICT_DB') == '1':
+        raise RuntimeError('Configured database connection failed; refusing to switch databases.')
 
     # If all remote database connections fail, fall back to SQLite
     logger.error("All PostgreSQL connections failed. Falling back to SQLite.")

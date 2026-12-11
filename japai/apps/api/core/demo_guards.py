@@ -13,6 +13,7 @@ boot would be stale within seconds.
 """
 import re
 import time
+import os
 from datetime import datetime, timezone
 
 from sqlalchemy import func
@@ -51,6 +52,7 @@ def quota_status(db: Session) -> dict:
         "threshold": threshold,
         "calls_remaining": remaining,
         "estimated_runs_remaining": remaining // est_cost_per_run,
+        "model_configured": bool(settings.GEMINI_API_KEY) and os.getenv("JA_DISABLE_LLM") != "1",
         "note": (
             "Ceiling is a self-imposed operational budget, not a documented "
             "provider limit. Configure with DEMO_DAILY_CALL_CEILING."

@@ -136,6 +136,7 @@ def get_review_detail(content_version_id: UUID, db: Session = Depends(get_db)):
         "body": version.body,
         "topic": metadata.get("topic"),
         "suggested_revision": metadata.get("suggested_revision"),
+        "verification_incomplete": bool(metadata.get("verification_incomplete")),
         "sources": sources,
         "compliance": None
         if review is None

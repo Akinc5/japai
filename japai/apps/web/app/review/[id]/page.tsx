@@ -80,14 +80,15 @@ export default function ReviewDetailPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await submitDecision(params.id, {
+      const updated = await submitDecision(params.id, {
         action: "edit",
         edited_body: editedBody,
         reason_tag: reasonTag || undefined,
         note: note || undefined,
       });
       setResultMessage("Edited and resubmitted for compliance review.");
-      router.push("/review");
+      setMode("view");
+      router.push("/review/" + updated.content_version_id);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -113,7 +114,7 @@ export default function ReviewDetailPage() {
             Review Item Not Found
           </h2>
           <p style={{ color: "#64748b", margin: "0 0 1.75rem", fontSize: "0.95rem", lineHeight: 1.5 }}>
-            This content version may have already been approved or processed, or does not exist in the active review queue.
+            The backend could not load this version. Check your connection or return to the review queue.
           </p>
           <Link
             href="/review"
@@ -341,7 +342,7 @@ export default function ReviewDetailPage() {
           {mode === "view" && (
             <>
               <button
-                disabled={submitting}
+                disabled={submitting || !detail.compliance || detail.compliance.risk_level === "block" || detail.status === "approved" || !!detail.verification_incomplete}
                 onClick={handleApprove}
                 style={{
                   padding: "8px 18px",

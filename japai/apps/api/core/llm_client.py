@@ -34,8 +34,8 @@ class LLMResponseError(LLMError):
 
 def _ensure_configured() -> None:
     global _last_api_key
-    if os.getenv('JA_INTERVIEW_DEMO') == '1' and os.getenv('JA_INTERVIEW_LIVE') != '1':
-        raise LLMUnavailableError('Interview mode: model calls disabled; use recorded examples or enable JA_INTERVIEW_LIVE.')
+    if os.getenv('JA_DISABLE_LLM') == '1':
+        raise LLMUnavailableError('Model calls disabled by server configuration.')
     load_dotenv(override=False)
     current_key = os.getenv("GEMINI_API_KEY") or settings.GEMINI_API_KEY
     if not current_key:
@@ -64,6 +64,7 @@ def _pace_outgoing_call():
 def _generate_with_rate_limit_retry(gen_model, prompt: str, **kwargs):
     """Attempt generation with rapid retry for transient rate limits,
     failing fast to allow model fallback if daily per-model limits are hit."""
+    kwargs.setdefault("request_options", {"timeout": 30})
     for attempt in range(_MAX_RATE_LIMIT_RETRIES + 1):
         try:
             _pace_outgoing_call()
@@ -98,13 +99,7 @@ def generate(
     _ensure_configured()
     started_at = datetime.now(timezone.utc)
 
-    candidate_models = [
-        model,
-        "gemini-flash-lite-latest",
-        "gemini-pro-latest",
-        "gemini-2.5-pro",
-        "gemini-flash-latest",
-    ]
+    candidate_models = [model]
     seen = set()
     candidate_models = [m for m in candidate_models if not (m in seen or seen.add(m))]
 
@@ -121,7 +116,7 @@ def generate(
             break
         except Exception as exc:
             last_exc = exc
-            print(f"[llm_client] Model {m} failed: {str(exc)[:120]}, trying next model...")
+            print(f"[llm_client] Model {m} failed: {type(exc).__name__}")
 
 
     if output_text is None:
@@ -133,7 +128,7 @@ def generate(
                 model=used_model,
                 prompt_version=prompt_version,
                 input_summary=prompt[:500],
-                error_message=str(last_exc),
+                error_message=type(last_exc).__name__,
                 related_entity_type=related_entity_type,
                 related_entity_id=related_entity_id,
                 started_at=started_at,
@@ -142,7 +137,7 @@ def generate(
         )
         db.commit()
         raise LLMUnavailableError(
-            f"Model call failed ({type(last_exc).__name__}): {str(last_exc)[:300]}"
+            f"Model call failed ({type(last_exc).__name__})"
         ) from last_exc
 
     db.add(

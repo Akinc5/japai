@@ -5,8 +5,6 @@ load_dotenv()
 import logging
 import traceback
 import os
-from pathlib import Path
-from fastapi.responses import FileResponse
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -41,8 +39,7 @@ from collections import defaultdict
 app = FastAPI(title="JAPAI - AI Marketing OS", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000", "http://127.0.0.1:3001"] + [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()],
-    allow_origin_regex=r"https://(?:japai|japai-git-main-akshnahs-projects)\\.vercel\\.app",
+    allow_origins=["https://japai.vercel.app", "http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000", "http://127.0.0.1:3001"] + [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -109,14 +106,13 @@ def on_startup():
                 from db.seed.seed_brands import run as seed_brands
 
                 seed_brands()
-            if os.getenv("JA_INTERVIEW_DEMO") == "1":
-                from db.seed.seed_compliance_rules import run as seed_rules
-                seed_rules()
+            from db.seed.seed_compliance_rules import run as seed_rules
+            seed_rules()
         finally:
             db.close()
     except Exception as e:
         logger.error("Startup database initialization error: %s", type(e).__name__)
-        if os.getenv("JA_INTERVIEW_DEMO") == "1":
+        if os.getenv("JA_STRICT_DB") == "1":
             raise
 
 
@@ -189,7 +185,3 @@ def handle_unexpected(request: Request, exc: Exception):
 def root():
     return {"service": "ja-assure-ai-marketing-os", "status": "running", "phase": 10}
 
-
-@app.get("/interview", include_in_schema=False)
-def interview_demo():
-    return FileResponse(Path(__file__).resolve().parent / "interview.html")

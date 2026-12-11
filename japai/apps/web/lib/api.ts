@@ -1,10 +1,5 @@
-const rawBase =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== "undefined" && window.location.hostname === "localhost"
-    ? "http://localhost:8000"
-    : "https://japai.onrender.com");
-
-export const API_BASE_URL = rawBase.replace(/\/+$/, "");
+// Same-origin proxy avoids browser CORS and keeps the backend URL configurable at deployment.
+export const API_BASE_URL = "/backend";
 
 
 export interface BrandSummary {
@@ -89,6 +84,7 @@ export type ReviewDetail = {
   body: string;
   topic: string | null;
   suggested_revision: string | null;
+  verification_incomplete?: boolean;
   sources: SourceRef[];
   compliance: ComplianceSummary | null;
 };
@@ -487,10 +483,11 @@ export async function runDemo(body: {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-demo-session": session },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(120000),
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Demo run failed (${res.status})`);
+    throw new Error(typeof detail.detail === "string" ? detail.detail : `Compliance request failed (${res.status})`);
   }
   return res.json();
 }

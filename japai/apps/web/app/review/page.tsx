@@ -25,7 +25,7 @@ export default function ReviewListPage() {
             🛡️ Compliance Review Queue
           </h1>
           <p style={{ color: "#64748b", margin: 0, fontSize: "0.95rem" }}>
-            Content audited by AI Compliance Engine against MAS Guidelines &amp; Insurance Code, newest first.
+            Content screened against configured policy rules and brand knowledge, newest first.
           </p>
         </div>
         <Link href="/" style={{ color: "#0066cc", textDecoration: "none", fontSize: "0.9rem", fontWeight: 600 }}>

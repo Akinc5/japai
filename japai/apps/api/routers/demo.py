@@ -128,9 +128,7 @@ def _build_steps(
                 "input_scan",
                 "Your wording vs. the forbidden-phrase list",
                 "warn",
-                "Your input itself contains phrasing that is blocked outright in "
-                "insurance marketing. The content agent is compliance-aware and will "
-                "not reproduce it — but if it had, Step 1 below would have blocked it.",
+                "The input contains phrases on the blocklist. Generated output is evaluated separately.",
                 terms=[h["term"] for h in input_hits],
             )
         )
@@ -418,7 +416,7 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
     quota = demo_guards.quota_status(db)
     # A literal blocklist hit costs no model calls, even without a key or quota.
     deterministic_block = payload.mode == "check_only" and bool(compliance_agent._scan_blocklist(payload.claim_or_topic, payload.language))
-    if not deterministic_block and payload.mode == "generate" and (not quota["live_available"] or not settings.GEMINI_API_KEY or (os.getenv("JA_INTERVIEW_DEMO") == "1" and os.getenv("JA_INTERVIEW_LIVE") != "1")):
+    if not deterministic_block and payload.mode == "generate" and (not quota["live_available"] or not settings.GEMINI_API_KEY or os.getenv("JA_DISABLE_LLM") == "1"):
         example = _pick_fixture(language=payload.language)
         return {
             "mode": "recorded",
@@ -470,6 +468,7 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
 
         return {
             "mode": "live",
+            "demo_mode": "generate",
             "live_available": True,
             "recorded": False,
             "brand": {"id": str(brand.id), "name": brand.name, "slug": brand.slug},
@@ -502,8 +501,8 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
                 "mode": "recorded",
                 "live_available": False,
                 "recorded": True,
-                "brand": {"id": str(brand.id), "name": brand.name, "slug": brand.slug},
-                "language": payload.language,
+                "brand": example.get("brand"),
+                "language": example.get("language"),
                 "claim_or_topic": example.get("claim_or_topic"),
                 "example": example,
                 "message": (

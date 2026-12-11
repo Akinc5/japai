@@ -8,10 +8,12 @@ from apps.api.core import llm_client
 from apps.api.core.db import SessionLocal
 from apps.api.models import ContentVersion
 
-def test_interview_safety():
+def test_compliance_safety():
     with TestClient(app) as client:
-        assert client.get("/interview").status_code == 200
         assert client.get("/health").status_code == 200
+        assert client.get("/interview").status_code == 404
+        preflight = client.options("/demo/run", headers={"Origin":"https://japai.vercel.app", "Access-Control-Request-Method":"POST"})
+        assert preflight.headers.get("access-control-allow-origin") == "https://japai.vercel.app"
         assert len(client.get("/brands").json()) == 3
         assert client.get("/demo/fallback-examples").json()["count"] >= 4
         payload = {"brand_id": "jade", "language": "en", "mode": "check_only",

@@ -53,6 +53,16 @@ build/
 *.dll
 *.pkl
 
-# Local interview environment and database
+# Local databases, generated files and deployment metadata
 .interview-venv/
-interview-demo.db*
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.tsbuildinfo
+.vercel/
+*.pdf
+.env.*
+!.env.example
+!**/.env.example
