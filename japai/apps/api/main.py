@@ -109,6 +109,9 @@ def on_startup():
                 from db.seed.seed_brands import run as seed_brands
 
                 seed_brands()
+            if os.getenv("JA_INTERVIEW_DEMO") == "1":
+                from db.seed.seed_compliance_rules import run as seed_rules
+                seed_rules()
         finally:
             db.close()
     except Exception as e:
