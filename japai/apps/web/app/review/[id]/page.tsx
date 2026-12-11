@@ -86,7 +86,7 @@ export default function ReviewDetailPage() {
         reason_tag: reasonTag || undefined,
         note: note || undefined,
       });
-      setResultMessage("Edited and approved.");
+      setResultMessage("Edited and resubmitted for compliance review.");
       router.push("/review");
     } catch (e: any) {
       setError(e.message);
@@ -354,7 +354,7 @@ export default function ReviewDetailPage() {
                   cursor: submitting ? "not-allowed" : "pointer",
                 }}
               >
-                ✓ Approve &amp; Release
+                ✓ Approve for future publishing
               </button>
               <button
                 disabled={submitting}
@@ -370,7 +370,7 @@ export default function ReviewDetailPage() {
                   cursor: submitting ? "not-allowed" : "pointer",
                 }}
               >
-                ✏️ Edit &amp; Approve
+                ✏️ Edit &amp; Recheck
               </button>
               <button
                 disabled={submitting}
@@ -406,7 +406,7 @@ export default function ReviewDetailPage() {
                   cursor: submitting ? "not-allowed" : "pointer",
                 }}
               >
-                Save Edit &amp; Approve
+                Save Edit &amp; Recheck
               </button>
               <button
                 disabled={submitting}
