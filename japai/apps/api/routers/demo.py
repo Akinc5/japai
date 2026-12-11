@@ -84,7 +84,7 @@ def _load_fixtures() -> list[dict]:
 
 
 def _pick_fixture(language: str | None = None, prefer_verdict: str | None = None) -> dict | None:
-    examples = _load_fixtures()
+    examples = [e for e in _load_fixtures() if isinstance(e.get('result'), dict)]
     if not examples:
         return None
     if language:
@@ -207,7 +207,7 @@ def _build_steps(
             "review",
             "Step 4 · Compliance review",
             status,
-            f"Verdict: {risk}. {len(cited)} issue(s) cited a specific policy rule.",
+            ("Verification incomplete; no automated pass." if incomplete else f"Verdict: {risk}. {len(cited)} issue(s) cited a specific policy rule."),
             issues=cited,
             policy_refs=sorted({i["policy_ref"] for i in cited if i.get("policy_ref")}),
         )
@@ -393,7 +393,11 @@ def run_demo(payload: DemoRunRequest, request: Request, db: Session = Depends(ge
 
     # --- input guard (free, and must run before any model call) ---
     guard = demo_guards.check_input(payload.claim_or_topic)
-    if not guard.ok:
+    # The topic guard uses English terms; allow a localized literal blocklist
+    # match past only the off-topic check, never length or injection checks.
+    localized_block = (payload.mode == 'check_only' and payload.language in SUPPORTED_LANGUAGES
+                       and bool(compliance_agent._scan_blocklist(payload.claim_or_topic, payload.language)))
+    if not guard.ok and not (guard.reason_code == 'off_topic' and localized_block):
         return {
             "mode": "rejected",
             "input_guard": guard.as_dict(),
