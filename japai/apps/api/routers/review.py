@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from apps.api.agents import lessons as lessons_agent
-from apps.api.agents.compliance import RISK_LEVEL_BY_OUTCOME
+from apps.api.agents.compliance import RISK_LEVEL_BY_OUTCOME, _scan_blocklist, run_compliance_check
 from apps.api.core.db import get_db
 from apps.api.models import (
     ComplianceReview,
@@ -153,13 +153,20 @@ def get_review_detail(content_version_id: UUID, db: Session = Depends(get_db)):
 
 @router.post("/{content_version_id}/decision")
 def submit_decision(content_version_id: UUID, payload: DecisionRequest, db: Session = Depends(get_db)):
-    version = db.get(ContentVersion, content_version_id)
+    version = db.query(ContentVersion).filter_by(id=content_version_id).with_for_update().first()
     if version is None:
         raise HTTPException(status_code=404, detail="Content version not found")
+    if not version.is_current or version.status == "approved":
+        raise HTTPException(status_code=409, detail="Version is no longer awaiting a decision")
 
     brand_id = version.content_asset.brand_id
 
     if payload.action == "approve":
+        review = _latest_review(db, version.id)
+        if review is None or review.outcome == "fail" or _scan_blocklist(version.body, version.content_asset.language or "en"):
+            raise HTTPException(status_code=409, detail="Content must have a non-blocking compliance review before approval. Edit and recheck it first.")
+        if (version.version_metadata or {}).get("verification_incomplete"):
+            raise HTTPException(status_code=409, detail="Automated verification was incomplete; edit and rerun checks with model access before approval.")
         version.status = "approved"
         db.add(version)
         wrote_feedback = bool(payload.note)
@@ -197,7 +204,7 @@ def submit_decision(content_version_id: UUID, payload: DecisionRequest, db: Sess
         return {"content_version_id": version.id, "status": version.status}
 
     if payload.action == "edit":
-        if not payload.edited_body:
+        if not payload.edited_body or not payload.edited_body.strip():
             raise HTTPException(status_code=400, detail="edit requires edited_body")
 
         version.is_current = False
@@ -205,6 +212,7 @@ def submit_decision(content_version_id: UUID, payload: DecisionRequest, db: Sess
 
         new_metadata = dict(version.version_metadata or {})
         new_metadata.pop("suggested_revision", None)
+        new_metadata.pop("verification_incomplete", None)
 
         new_version = ContentVersion(
             content_asset_id=version.content_asset_id,
@@ -212,7 +220,7 @@ def submit_decision(content_version_id: UUID, payload: DecisionRequest, db: Sess
             body=payload.edited_body,
             version_metadata=new_metadata,
             generated_by_agent="human_edit",
-            status="approved",
+            status="draft",
             is_current=True,
         )
         db.add(new_version)
@@ -223,11 +231,13 @@ def submit_decision(content_version_id: UUID, payload: DecisionRequest, db: Sess
                 content_asset_id=version.content_asset_id,
                 content_version_id=version.id,
                 source="human_review",
-                feedback_text=payload.note or "Content edited by reviewer before approval.",
+                feedback_text=payload.note or "Content edited by reviewer and resubmitted for checks.",
                 reason_tag=payload.reason_tag,
             )
         )
         db.commit()
+        db.refresh(new_version)
+        run_compliance_check(db, new_version)
         db.refresh(new_version)
         _refresh_lessons(db, brand_id)
         return {
