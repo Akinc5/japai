@@ -35,9 +35,9 @@ const STATUS_STYLE: Record<string, { dot: string; fg: string; bg: string }> = {
 };
 
 const VERDICT: Record<string, { bg: string; fg: string; border: string; label: string }> = {
-  pass: { bg: "#ecfdf5", fg: "#047857", border: "#a7f3d0", label: "PASS — COMPLIANT" },
+  pass: { bg: "#ecfdf5", fg: "#047857", border: "#a7f3d0", label: "PASS — AUTOMATED SCREEN ONLY" },
   review: { bg: "#fffbeb", fg: "#b45309", border: "#fde68a", label: "NEEDS HUMAN REVIEW" },
-  block: { bg: "#fef2f2", fg: "#b91c1c", border: "#fecaca", label: "BLOCKED — NON-COMPLIANT" },
+  block: { bg: "#fef2f2", fg: "#b91c1c", border: "#fecaca", label: "BLOCKED — POLICY SCREEN" },
 };
 
 function StepRow({ step, revealed }: { step: DemoStep; revealed: boolean }) {
@@ -203,7 +203,7 @@ export default function DemoPage() {
               4-Step Compliance Sandbox
             </h1>
             <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: 14, maxWidth: 580 }}>
-              Test any insurance claim live against MAS advertising rules, brand policy constraints, and cultural translations.
+              Screen insurance copy against configured policy rules and brand knowledge. Automated results are not regulatory certification.
             </p>
           </div>
           {quota && (
@@ -353,6 +353,21 @@ export default function DemoPage() {
         </div>
       )}
 
+      {res && res.mode !== "live" && (
+        <div style={{ background: "#fff8e8", color: "#714b00", border: "1px solid #ebd9ad", padding: 16, borderRadius: 8, marginBottom: 20 }}>
+          <strong>{res.mode === "recorded" ? "Recorded example — not a check of your submitted text" : "Request not completed"}</strong>
+          <p>{res.message}</p>
+          {res.example && <><p>Original topic: {res.example.claim_or_topic}</p><pre style={{whiteSpace:"pre-wrap"}}>{res.example.result?.body}</pre><p>Recorded verdict: {res.example.result?.risk_level}</p></>}
+        </div>
+      )}
+      {recorded && recorded.filter(x => x.result).length > 0 && (
+        <div style={{background:"#f8fafc",padding:16,borderRadius:8,marginBottom:20}}>
+          <strong>Repository recordings (not live checks)</strong>
+          <div>{recorded.filter(x=>x.result).map(x=><button key={x.id} disabled={busy} onClick={()=>{setShowRecorded(x);setRes(null)}} style={{margin:6,padding:8}}>{x.title}</button>)}</div>
+          {showRecorded && <><p>Original topic: {showRecorded.claim_or_topic}</p><p>Recorded verdict: {showRecorded.result?.risk_level}</p><pre style={{whiteSpace:"pre-wrap"}}>{showRecorded.result?.body}</pre></>}
+        </div>
+      )}
+
       {/* Live result */}
       {res && res.mode === "live" && res.steps && (
         <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 22, boxShadow: "0 1px 4px rgba(0, 43, 73, 0.04)" }}>
@@ -399,7 +414,7 @@ export default function DemoPage() {
               )}
 
               <h3 style={{ fontSize: 14, fontWeight: 700, color: "#002b49", margin: "16px 0 6px" }}>
-                Generated Output:
+                Evaluated Copy:
               </h3>
               <div
                 lang={res.language ?? "en"}
@@ -421,7 +436,7 @@ export default function DemoPage() {
               {res.result.suggested_revision && (
                 <div style={{ marginTop: 14 }}>
                   <h4 style={{ fontSize: 13, fontWeight: 700, color: "#b45309", margin: "0 0 4px" }}>
-                    Suggested Compliant Revision:
+                    Suggested Revision (requires recheck):
                   </h4>
                   <div
                     lang={res.language ?? "en"}
