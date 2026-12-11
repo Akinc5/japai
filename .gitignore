@@ -52,3 +52,7 @@ build/
 *.exe
 *.dll
 *.pkl
+
+# Local interview environment and database
+.interview-venv/
+interview-demo.db*
