@@ -24,12 +24,15 @@ def test_compliance_safety():
             blocked = r.json()
             assert blocked["mode"] == "live"
             assert blocked["result"]["risk_level"] == "block"
+        assert client.post("/demo/run", json={**payload, "brand_id": "unknown-brand"}).status_code == 404
         vid = blocked["result"]["content_version_id"]
         assert client.post(f"/review/{vid}/decision", json={"action": "approve"}).status_code == 409
         payload["claim_or_topic"] = "Insurance coverage is subject to policy terms."
         with patch.object(llm_client, "generate_json", side_effect=llm_client.LLMUnavailableError("unavailable")):
             response = client.post("/demo/run", json=payload).json()
             assert response["result"]["risk_level"] == "review"
+            stages = {step["key"]: step["status"] for step in response["steps"]}
+            assert stages["extraction"] == "warn" and stages["grounding"] == "skipped" and stages["review"] == "skipped"
             assert client.post(f"/review/{response['result']['content_version_id']}/decision", json={"action": "approve"}).status_code == 409
         with patch.object(llm_client, "generate_json", side_effect=llm_client.LLMUnavailableError("unavailable")):
             result = client.post(f"/review/{vid}/decision", json={"action": "edit", "edited_body": "Insurance coverage subject to policy terms."})

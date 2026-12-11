@@ -408,6 +408,7 @@ export type DemoResult = {
 
 export type QuotaStatus = {
   live_available: boolean;
+  model_configured?: boolean;
   calls_used_today: number;
   ceiling: number;
   threshold: number;

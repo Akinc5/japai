@@ -279,6 +279,7 @@ def run_compliance_check(db: Session, content_version: ContentVersion) -> Compli
     language = getattr(content_version.content_asset, "language", "en") or "en"
     blocklist_issues = _scan_blocklist(content_version.body, language)
 
+    verification_trace = []
     if blocklist_issues:
         risk_level = "block"
         reviewer_type = "deterministic"
@@ -288,12 +289,20 @@ def run_compliance_check(db: Session, content_version: ContentVersion) -> Compli
     else:
         brand_id = content_version.content_asset.brand_id
         extraction_incomplete = False
+        claims = []
         try:
             claims = _extract_claims(db, content_version, language)
             flagged_claims = _verify_claims(db, brand_id, claims)
         except (llm_client.LLMResponseError, llm_client.LLMUnavailableError):
             extraction_incomplete = True
             flagged_claims = []
+        verification_trace.append({"key": "extraction", "label": "Step 2 · Claim extraction",
+            "status": "warn" if extraction_incomplete else "pass",
+            "detail": "Claim extraction unavailable or malformed." if extraction_incomplete else f"{len(claims)} claim(s) extracted."})
+        verification_trace.append({"key": "grounding", "label": "Step 3 · Brand knowledge check",
+            "status": "skipped" if extraction_incomplete else ("warn" if flagged_claims else "pass"),
+            "detail": "No extracted claims to verify because extraction did not complete." if extraction_incomplete else f"{len(flagged_claims)} flagged claim(s); keyword-overlap heuristic, not proof of coverage.",
+            "issues": flagged_claims})
         rules = (
             db.query(ComplianceRule)
             .filter(
@@ -303,12 +312,17 @@ def run_compliance_check(db: Session, content_version: ContentVersion) -> Compli
             .all()
         )
         review_result = (_unavailable_review("Claim extraction unavailable or malformed")
-                         if extraction_incomplete else _llm_review(db, content_version, flagged_claims, rules, language))
+                         if extraction_incomplete else _unavailable_review("No active policy rules found")
+                         if not rules else _llm_review(db, content_version, flagged_claims, rules, language))
 
         risk_level = review_result["risk_level"]
         reviewer_type = "deterministic" if review_result.get("incomplete") else "llm"
         detected_issues = flagged_claims + review_result["issues"]
         suggested_revision = review_result["suggested_revision"]
+        verification_trace.append({"key": "review", "label": "Step 4 · Policy judge",
+            "status": "skipped" if extraction_incomplete or not rules else ("warn" if review_result.get("incomplete") else {"pass": "pass", "review": "warn", "block": "fail"}[risk_level]),
+            "detail": "Verification incomplete; no automated pass." if review_result.get("incomplete") else f"Verdict: {risk_level}. {len(rules)} active global/brand rules supplied.",
+            "issues": review_result["issues"]})
         notes = f"Pipeline verdict: {risk_level} ({len(detected_issues)} issue(s))."
         if review_result.get("incomplete"):
             notes += " Verification incomplete; no automated pass."
@@ -319,6 +333,7 @@ def run_compliance_check(db: Session, content_version: ContentVersion) -> Compli
     if suggested_revision:
         metadata["suggested_revision"] = suggested_revision
     metadata["verification_incomplete"] = bool(not blocklist_issues and review_result.get("incomplete"))
+    metadata["verification_trace"] = verification_trace
     content_version.version_metadata = metadata
 
     review = ComplianceReview(

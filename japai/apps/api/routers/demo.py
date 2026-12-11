@@ -182,6 +182,12 @@ def _build_steps(
         )
     )
 
+    # New reviews record the actual stage execution; historical captures retain their original trace.
+    trace = (review.content_version.version_metadata or {}).get("verification_trace")
+    if trace:
+        steps.extend(trace)
+        return steps
+
     incomplete = "Verification incomplete" in (review.notes or "")
     unsupported = [i for i in issues if not i.get("policy_ref")]
     cited = [i for i in issues if i.get("policy_ref")]

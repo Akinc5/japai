@@ -34,3 +34,15 @@ jobs:
           cache-dependency-path: japai/apps/web/package-lock.json
       - run: npm ci
       - run: npm run build
+  hosted-readiness:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check existing hosted frontend and backend (read-only)
+        run: |
+          curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 5 https://japai.vercel.app/demo -o page.html
+          grep -q 'Compliance workspace' page.html
+          curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 5 https://japai.vercel.app/backend/health -o health.json
+          python -c "import json; d=json.load(open('health.json')); assert d.get('status') == 'ok' and d.get('db') == 'connected'; print('Hosted health:', d)"
+          curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 5 https://japai.vercel.app/backend/brands -o brands.json
+          python -c "import json; d=json.load(open('brands.json')); assert isinstance(d, list) and {x['slug'] for x in d} >= {'jade','jaguar-transit','doctorshield'}; print('Hosted brand list available')"
